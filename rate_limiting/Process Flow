@@ -1,0 +1,96 @@
+In Spring Boot, the most common way to implement Rate Limiting is by using the Token Bucket algorithm with the 
+Bucket4j library.
+
+What is Rate Limiting?
+Rate limiting restricts how many requests a client can send within a given time.
+
+Example:
+==========
+Allow 10 requests per minute per user.
+If the user sends the 11th request before the minute ends, return HTTP 429 (Too Many Requests).
+
+Spring Boot Flow
+================
+
+Client
+   │
+   ▼
+Filter / Interceptor
+   │
+Check Bucket
+   │
+ ┌───────────────┐
+ │ Token exists? │
+ └──────┬────────┘
+        │
+   Yes  │  No
+        │
+        ▼
+Proceed   Return 429 Too Many Requests
+
+
+Bucket4j Terms You Should Know
+These are the terms interviewers often ask about:
+| Term                  | Meaning                                                                       |
+| --------------------- | ----------------------------------------------------------------------------- |
+| **Bucket**            | Container that stores tokens. Each client/user gets a bucket.                 |
+| **Token**             | Represents permission to make one request. One request consumes one token.    |
+| **Capacity**          | Maximum number of tokens a bucket can hold. Example: 20 tokens.               |
+| **Bandwidth**         | Defines the bucket's limit (capacity + refill policy).                        |
+| **Refill**            | Adds new tokens after a fixed interval or continuously.                       |
+| **Consume**           | Removing a token when a request arrives.                                      |
+| **tryConsume()**      | Checks if a token is available. Returns `true` if allowed, otherwise `false`. |
+| **Blocking Strategy** | Wait until tokens become available (less common in REST APIs).                |
+| **HTTP 429**          | Response sent when the rate limit is exceeded.                                |
+
+How Bucket4j Works
+=======================
+
+Suppose you configure:
+Capacity = 5 tokens
+Refill = 5 tokens every minute
+
+Initially:
+Bucket = [5 Tokens]
+
+Requests:
+Request 1 → 4 tokens left ✅
+Request 2 → 3 tokens left ✅
+Request 3 → 2 tokens left ✅
+Request 4 → 1 token left ✅
+Request 5 → 0 tokens left ✅
+Request 6 → No token ❌ HTTP 429
+
+After one minute:
+Bucket refills to 5 tokens
+
+
+Common Interview Questions
+==========================
+Q1. Why use Bucket4j?
+	Simple implementation
+	Thread-safe
+	High performance
+	Supports distributed caching (Redis, Hazelcast, etc.)
+
+Q2. Where is the bucket stored?
+	In-memory (single instance)
+	Redis (multiple instances)
+	Hazelcast
+	JCache
+
+Q3. Why Redis?
+	If your application runs on multiple servers, each server has its own memory. Using Redis ensures all servers share the same bucket and enforce a consistent rate limit.
+
+Q4. Which Spring component is best for rate limiting?
+	Filter (most common)
+	HandlerInterceptor
+	Spring Cloud Gateway filter (for microservices)
+
+Real-world Example
+=====================
+For a login API:
+
+Capacity = 5
+Refill = 5 tokens every 10 minutes
+A user can attempt to log in only 5 times within 10 minutes. Additional attempts receive HTTP 429, helping prevent brute-force attacks.
